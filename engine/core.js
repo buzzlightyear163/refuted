@@ -1,7 +1,7 @@
 /* REFUTED core — the lab's logic, with no network code.
    observe a coin -> features -> strategies -> paper trades -> checkpoints at 5/15/60 min -> verdicts.
    run.js feeds it real data (Jupiter) and saves the state between runs. */
-const { AGENTS, SEED, POOL, FAMILIES } = require("./strategies.js");
+const { AGENTS, SEED, POOL, FAMILIES, genDef, genDraw } = require("./strategies.js");
 
 const RULE = { minTrades: 30, med: 0, hit: 40, cost: 2, checkpoints: [5, 15, 60], active: 12 };
 const LIVE_TOL = 60e3;          // a checkpoint sample must land within 60 s of its due time to count as "live"
@@ -19,6 +19,7 @@ function defFor(key) {
   if (key.startsWith("S-")) return SEED.find(s => s.id === key);
   if (key.startsWith("P:")) return POOL[+key.slice(2)];
   if (key.startsWith("F:")) { const [, fi, pi] = key.split(":").map(Number); const fam = FAMILIES[fi]; return fam && Object.assign({ agent: fam.agent }, fam.make(...fam.params[pi])); }
+  if (key.startsWith("G:")) return genDef(key);
   return null;
 }
 const WHEN = {}, ANYTIME = {};
@@ -46,13 +47,19 @@ function proposeIfNeeded(st, now) {
     if (st.nextPool < POOL.length) { key = "P:" + st.nextPool; d = POOL[st.nextPool]; st.nextPool++; }
     else {
       // walk the families round-robin: F:<family>:<param>
-      let fi, pi, tries = 0;
+      let fi, pi, tries = 0; const n0 = st.nextFam;
       do { const n = st.nextFam++; fi = n % FAMILIES.length; pi = Math.floor(n / FAMILIES.length); } while (pi >= FAMILIES[fi].params.length && tries++ < 400);
-      if (pi >= FAMILIES[fi].params.length) return;
-      key = `F:${fi}:${pi}`; d = defFor(key);
+      if (pi < FAMILIES[fi].params.length) { key = `F:${fi}:${pi}`; d = defFor(key); }
+      else { // families are used up: draw fresh variants, never repeating a rule that was already tested
+        st.nextFam = n0; // keep the family counter parked at its end
+        const seenK = new Set(st.strategies.map(s => s.key)), seenN = new Set(st.strategies.map(s => s.name));
+        let k2 = null, d2 = null, g = 0;
+        while (g++ < 200) { const kk = genDraw(st.nextGen = (st.nextGen || 0) + 1); const dd = defFor(kk); if (dd && !seenK.has(kk) && !seenN.has(dd.name)) { k2 = kk; d2 = dd; break; } }
+        if (!k2) return; key = k2; d = d2;
+      }
     }
     const id = "S-" + String(st.nextNum++).padStart(2, "0");
-    const s = addStrategy(st, key, d, now, key[0] === "P" ? "pool" : "family", id);
+    const s = addStrategy(st, key, d, now, key[0] === "P" ? "pool" : key[0] === "G" ? "variant" : "family", id);
     event(st, now, { k: "propose", s: s.id, a: s.agent, tx: `${s.agent} proposed ${s.id} ${s.name}: ${s.rule}` });
   }
 }

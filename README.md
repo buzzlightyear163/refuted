@@ -1,7 +1,7 @@
 Kategori: Labb (testar regler live) · närmast Köpmotorer
 Tagline: Most edges die here.
-Plattform: pump.fun
-CA: (fylls i vid launch)   Domän: refuted.fun (ledig)   X: @RefutedLab
+Plattform: Raydium LaunchLab (labbet testar pump.fun-launches)
+CA: 8bXWRwhXnCntmcEjiz2265AqdrmoRGkyU3MXybWqjWvH   Domän: refuted.fun (ledig)   X: @RefutedLab
 Stil: termkit, egen variant: tema "stone" (askgrå sten + stämpelröd, grönt bara för live/survivors), Martian Mono + IBM Plex Mono, labb-rutnät, pixelkolven som logga, session-layout
 
 # REFUTED — Most edges die here.

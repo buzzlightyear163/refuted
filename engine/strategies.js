@@ -100,4 +100,29 @@ const FAMILIES = [
     params: grid([20, 40, 60, 30, 50], [50, 100, 150, 75, 200]) },
 ];
 
-module.exports = { AGENTS, SEED, POOL, FAMILIES };
+
+/* GEN: once FAMILIES run dry, every replacement is a fresh draw from these ranges (key G:<family>:<a>:<b>),
+   so the board never empties. Draws are deterministic per counter and skip anything already tested. */
+const R = (a, b, step = 1) => { const o = []; for (let v = a; v <= b + 1e-9; v += step) o.push(Math.round(v * 10) / 10); return o; };
+const GEN = [
+  { agent: "VEX-7", a: R(25, 95, 5), b: R(1, 30), make: FAMILIES[0].make },
+  { agent: "OSSIAN", a: R(40, 400, 10), b: R(3, 45), make: FAMILIES[1].make },
+  { agent: "MARA", a: R(20, 90, 5), b: R(15, 60, 5), make: FAMILIES[2].make },
+  { agent: "QUILL", a: R(10, 90, 10), b: R(10, 35), make: FAMILIES[3].make },
+  { agent: "PIKE", a: R(10, 80, 10), b: R(30, 300, 10), make: FAMILIES[4].make },
+  { agent: "QUILL", a: R(10, 80, 10), b: R(1, 15), make: (bc, x) => ({ name: `Snipers Under ${x} at ${bc}`, myth: `Under ${x}% snipers means the bots skipped it.`,
+      rule: `Buy at ${bc}% bonding if snipers hold under ${x}%.`, when: f => pre(f) && f.bc >= bc && f.sniper !== null && f.sniper !== undefined && f.sniper < x }) },
+  { agent: "OSSIAN", a: R(20, 80, 10), b: R(1, 8), make: (bc, x) => ({ name: `Dev Under ${x} at ${bc}`, myth: `A dev under ${x}% can't rug you.`,
+      rule: `Buy at ${bc}% bonding if the dev holds under ${x}% of the supply.`, when: f => pre(f) && f.bc >= bc && f.dev !== null && f.dev !== undefined && f.dev < x }) },
+  { agent: "PIKE", a: R(10, 80, 10), b: R(10, 120, 10), make: (bc, n) => ({ name: `${n} Net Buyers at ${bc}`, myth: `${n} more buyers than sellers is a trend.`,
+      rule: `Buy at ${bc}% bonding when net buyers over the last 5 minutes reach ${n}.`, when: f => pre(f) && f.bc >= bc && f.nb5 !== null && f.nb5 !== undefined && f.nb5 >= n }) },
+  { agent: "VEX-7", a: R(20, 80, 10), b: R(30, 90, 5), make: (bc, x) => ({ name: `Organic ${x} at ${bc}`, myth: `An organic score over ${x} is real people.`,
+      rule: `Buy at ${bc}% bonding when Jupiter's organic score is ${x} or higher.`, when: f => pre(f) && f.bc >= bc && f.org !== null && f.org !== undefined && f.org >= x }) },
+];
+function genDef(key) { const [, fi, a, b] = key.split(":"); const g = GEN[+fi]; return g && Object.assign({ agent: g.agent }, g.make(+a, +b)); }
+function genDraw(n) { // deterministic draw n -> key
+  let t = (n + 1) * 2654435761 >>> 0; const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const fi = n % GEN.length, g = GEN[fi]; return `G:${fi}:${g.a[Math.floor(rnd() * g.a.length)]}:${g.b[Math.floor(rnd() * g.b.length)]}`;
+}
+
+module.exports = { AGENTS, SEED, POOL, FAMILIES, GEN, genDef, genDraw };
